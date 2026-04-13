@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Band Tuner</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --border: #1e2d40;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --sharp: #ff4466;
+    --flat: #44aaff;
+    --intune: #00ff88;
+    --text: #e8f0f8;
+    --muted: #6b7a90;
+    --needle: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(0,212,255,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 100%, rgba(255,107,53,0.05) 0%, transparent 50%);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+    padding-top: 10px;
+  }
+
+  header h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 900;
+    font-size: 2.8rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  header h1 span {
+    color: var(--accent);
+  }
+
+  header p {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    margin-top: 6px;
+    text-transform: uppercase;
+  }
+
+  .main-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 520px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .main-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  /* Instrument selector */
+  .selector-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  label.select-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    font-family: 'Space Mono', monospace;
+  }
+
+  select#instrument {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 8px 12px;
+    border-radius: 3px;
+    appearance: none;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300d4ff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  select#instrument:focus { border-color: var(--accent); }
+  select#instrument option { background: #111827; }
+
+  /* Pitch info row */
+  .pitch-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .pitch-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 12px 14px;
+    text-align: center;
+  }
+
+  .pitch-box .box-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .pitch-box .note-name {
+    font-size: 2.4rem;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .pitch-box .note-name.concert { color: var(--accent); }
+
+  .pitch-box .freq {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 4px;
+    display: block;
+  }
+
+  /* Gauge */
+  .gauge-wrap {
+    position: relative;
+    margin-bottom: 18px;
+  }
+
+  .gauge-svg {
+    width: 100%;
+    display: block;
+  }
+
+  /* Cents readout */
+  .cents-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .cents-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+
+  .cents-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .cents-value.sharp { color: var(--sharp); }
+  .cents-value.flat { color: var(--flat); }
+  .cents-value.intune { color: var(--intune); }
+
+  .status-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 2px;
+    background: var(--border);
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+
+  .status-badge.sharp { background: rgba(255,68,102,0.15); color: var(--sharp); border: 1px solid rgba(255,68,102,0.3); }
+  .status-badge.flat { background: rgba(68,170,255,0.15); color: var(--flat); border: 1px solid rgba(68,170,255,0.3); }
+  .status-badge.intune { background: rgba(0,255,136,0.15); color: var(--intune); border: 1px solid rgba(0,255,136,0.3); }
+
+  /* Correction box */
+  .correction-wrap {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 16px;
+    margin-bottom: 24px;
+    min-height: 80px;
+    position: relative;
+  }
+
+  .correction-wrap .corr-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .correction-text {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text);
+    transition: all 0.3s;
+  }
+
+  .correction-text.sharp { color: var(--sharp); }
+  .correction-text.flat { color: var(--flat); }
+  .correction-text.intune { color: var(--intune); }
+
+  /* Skill toggle */
+  .skill-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .skill-row .s-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .toggle-group {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .toggle-group button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .toggle-group button.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* Mic button */
+  .mic-btn {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .mic-btn:hover {
+    background: rgba(0,212,255,0.08);
+  }
+
+  .mic-btn.listening {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--intune);
+    color: var(--intune);
+    animation: pulse-border 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,255,136,0); }
+    50% { box-shadow: 0 0 0 6px rgba(0,255,136,0.15); }
+  }
+
+  .mic-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background 0.2s;
+  }
+
+  .mic-btn.listening .mic-dot {
+    background: var(--intune);
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .no-mic-msg {
+    text-align: center;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    padding: 10px;
+    display: none;
+  }
+
+  footer {
+    margin-top: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.1em;
+    opacity: 0.5;
+  }
+
+  /* Needle animation */
+  #needle {
+    transform-origin: 200px 170px;
+    transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BAND <span>TUNER</span></h1>
+  <p>Concert Pitch &bull; Transposing Instruments</p>
+</header>
+
+<div class="main-card">
+
+  <div class="selector-row">
+    <label class="select-label" for="instrument">Instrument</label>
+    <select id="instrument">
+      <optgroup label="— Woodwinds —">
+        <option value="flute">Flute</option>
+        <option value="oboe">Oboe</option>
+        <option value="clarinet_bb">Clarinet (Bb)</option>
+        <option value="clarinet_eb">Clarinet (Eb)</option>
+        <option value="bass_clarinet">Bass Clarinet (Bb)</option>
+        <option value="bassoon">Bassoon</option>
+        <option value="alto_sax">Alto Saxophone (Eb)</option>
+        <option value="tenor_sax">Tenor Saxophone (Bb)</option>
+        <option value="bari_sax">Baritone Saxophone (Eb)</option>
+        <option value="soprano_sax">Soprano Saxophone (Bb)</option>
+      </optgroup>
+      <optgroup label="— Brass —">
+        <option value="trumpet">Trumpet (Bb)</option>
+        <option value="french_horn">French Horn (F)</option>
+        <option value="trombone">Trombone</option>
+        <option value="euphonium">Euphonium / Baritone</option>
+        <option value="euphonium_tc">Euphonium (Treble Clef, Bb)</option>
+        <option value="tuba">Tuba</option>
+      </optgroup>
+      <optgroup label="— Percussion (pitched) —">
+        <option value="mallet">Mallet Percussion</option>
+        <option value="bells">Bells (Glockenspiel)</option>
+        <option value="xylophone">Xylophone</option>
+        <option value="marimba">Marimba</option>
+        <option value="timpani">Timpani</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <div class="pitch-row">
+    <div class="pitch-box">
+      <span class="box-label">Transposed Pitch</span>
+      <div class="note-name" id="transpose-note">—</div>
+      <span class="freq" id="transpose-key"></span>
+    </div>
+    <div class="pitch-box">
+      <span class="box-label">Concert Pitch</span>
+      <div class="note-name concert" id="concert-note">—</div>
+      <span class="freq" id="freq-display">— Hz</span>
+    </div>
+  </div>
+
+  <!-- Gauge -->
+  <div class="gauge-wrap">
+    <svg class="gauge-svg" viewBox="0 0 400 200" xmlns="http://www.w3.org/2000/svg">
+      <!-- Track arc -->
+      <path d="M 40 170 A 160 160 0 0 1 360 170" fill="none" stroke="#1e2d40" stroke-width="12" stroke-linecap="round"/>
+      <!-- Flat zone -->
+      <path d="M 40 170 A 160 160 0 0 1 130 46" fill="none" stroke="rgba(68,170,255,0.25)" stroke-width="12" stroke-linecap="round"/>
+      <!-- Sharp zone -->
+      <path d="M 270 46 A 160 160 0 0 1 360 170" fill="none" stroke="rgba(255,68,102,0.25)" stroke-width="12" stroke-linecap="round"/>
+      <!-- In-tune center -->
+      <path d="M 175 20 A 160 160 0 0 1 225 20" fill="none" stroke="rgba(0,255,136,0.35)" stroke-width="12" stroke-linecap="round"/>
+
+      <!-- Tick marks -->
+      <g stroke="#2a3a50" stroke-width="1.5">
+        <!-- -50 -->
+        <line x1="40" y1="170" x2="52" y2="162" />
+        <!-- -40 -->
+        <line x1="64" y1="96" x2="72" y2="105" />
+        <!-- -30 -->
+        <line x1="107" y1="50" x2="113" y2="60" />
+        <!-- -20 -->
+        <line x1="158" y1="24" x2="161" y2="35" />
+        <!-- -10 -->
+        <line x1="180" y1="16" x2="181" y2="27" />
+        <!-- 0 center -->
+        <line x1="200" y1="12" x2="200" y2="26" stroke="#00ff88" stroke-width="2"/>
+        <!-- +10 -->
+        <line x1="220" y1="16" x2="219" y2="27" />
+        <!-- +20 -->
+        <line x1="242" y1="24" x2="239" y2="35" />
+        <!-- +30 -->
+        <line x1="293" y1="50" x2="287" y2="60" />
+        <!-- +40 -->
+        <line x1="336" y1="96" x2="328" y2="105" />
+        <!-- +50 -->
+        <line x1="360" y1="170" x2="348" y2="162" />
+      </g>
+
+      <!-- Labels -->
+      <g font-family="Space Mono, monospace" font-size="11" fill="#6b7a90">
+        <text x="28" y="185" text-anchor="middle">-50</text>
+        <text x="200" y="8" text-anchor="middle" fill="#00ff88">0</text>
+        <text x="372" y="185" text-anchor="middle">+50</text>
+        <text x="68" y="90" text-anchor="middle" fill="rgba(68,170,255,0.6)">FLAT</text>
+        <text x="332" y="90" text-anchor="middle" fill="rgba(255,68,102,0.6)">SHARP</text>
+      </g>
+
+      <!-- Needle -->
+      <line id="needle" x1="200" y1="170" x2="200" y2="30" stroke="white" stroke-width="2.5" stroke-linecap="round" opacity="0.9"/>
+
+      <!-- Pivot -->
+      <circle cx="200" cy="170" r="8" fill="#1e2d40" stroke="#00d4ff" stroke-width="1.5"/>
+      <circle cx="200" cy="170" r="3" fill="#00d4ff"/>
+    </svg>
+  </div>
+
+  <div class="cents-row">
+    <span class="cents-label">Cents deviation</span>
+    <span class="cents-value" id="cents-val">— ¢</span>
+    <span class="status-badge" id="status-badge">Waiting</span>
+  </div>
+
+  <div class="skill-row">
+    <span class="s-label">Level</span>
+    <div class="toggle-group">
+      <button id="btn-beginner" class="active" onclick="setLevel('beginner')">Beginner</button>
+      <button id="btn-intermediate" onclick="setLevel('intermediate')">Intermediate</button>
+    </div>
+  </div>
+
+  <div class="correction-wrap">
+    <span class="corr-label">Correction</span>
+    <div class="correction-text" id="correction-text">Select an instrument and start listening.</div>
+  </div>
+
+  <button class="mic-btn" id="mic-btn" onclick="toggleMic()">
+    <span class="mic-dot" id="mic-dot"></span>
+    <span id="mic-label">Start Listening</span>
+  </button>
+  <p class="no-mic-msg" id="no-mic-msg">Microphone not available. Please allow mic access in your browser.</p>
+
+</div>
+
+<footer>Uses Web Audio API &bull; Allow microphone access when prompted</footer>
+
+<script>
+// ─── Instrument definitions ───────────────────────────────────────────────────
+// transposeSemitones: how many semitones above concert pitch the instrument reads
+// e.g. Bb trumpet plays written C, hears Bb → concert is 2 semitones BELOW written → -2
+const INSTRUMENTS = {
+  flute:          { name:"Flute",                      key:"C (concert)",      semitones:0,   category:"woodwind" },
+  oboe:           { name:"Oboe",                       key:"C (concert)",      semitones:0,   category:"woodwind" },
+  clarinet_bb:    { name:"Clarinet (Bb)",              key:"Bb",               semitones:-2,  category:"woodwind" },
+  clarinet_eb:    { name:"Clarinet (Eb)",              key:"Eb",               semitones:3,   category:"woodwind" },
+  bass_clarinet:  { name:"Bass Clarinet",              key:"Bb (sounds 8va↓)", semitones:-14, category:"woodwind" },
+  bassoon:        { name:"Bassoon",                    key:"C (concert)",      semitones:0,   category:"woodwind" },
+  alto_sax:       { name:"Alto Saxophone",             key:"Eb",               semitones:9,   category:"woodwind" },
+  tenor_sax:      { name:"Tenor Saxophone",            key:"Bb (sounds 8va↓)", semitones:-2,  category:"woodwind" },
+  bari_sax:       { name:"Baritone Saxophone",         key:"Eb (sounds 8va↓)", semitones:-9,  category:"woodwind" },
+  soprano_sax:    { name:"Soprano Saxophone",          key:"Bb",               semitones:-2,  category:"woodwind" },
+  trumpet:        { name:"Trumpet (Bb)",               key:"Bb",               semitones:-2,  category:"brass" },
+  french_horn:    { name:"French Horn (F)",            key:"F",                semitones:-7,  category:"brass" },
+  trombone:       { name:"Trombone",                   key:"C (concert)",      semitones:0,   category:"brass" },
+  euphonium:      { name:"Euphonium / Baritone",       key:"C (concert)",      semitones:0,   category:"brass" },
+  euphonium_tc:   { name:"Euphonium (Treble Clef)",    key:"Bb",               semitones:-2,  category:"brass" },
+  tuba:           { name:"Tuba",                       key:"C (concert)",      semitones:0,   category:"brass" },
+  mallet:         { name:"Mallet Percussion",          key:"C (concert)",      semitones:0,   category:"perc" },
+  bells:          { name:"Bells (Glockenspiel)",       key:"C (sounds 8va↑)",  semitones:0,   category:"perc" },
+  xylophone:      { name:"Xylophone",                  key:"C (sounds 8va↑)",  semitones:0,   category:"perc" },
+  marimba:        { name:"Marimba",                    key:"C (concert)",      semitones:0,   category:"perc" },
+  timpani:        { name:"Timpani",                    key:"C (concert)",      semitones:0,   category:"perc" },
+};
+
+// ─── Correction language ──────────────────────────────────────────────────────
+const CORRECTIONS = {
+  flute: {
+    sharp: {
+      beginner: "Push your headjoint in slightly — or roll the embouchure hole toward you.",
+      intermediate: "Pull the headjoint out or roll the embouchure hole inward (toward you). This lowers the pitch. Avoid tightening your lips further."
+    },
+    flat: {
+      beginner: "Pull your headjoint out slightly — or roll the embouchure hole away from you.",
+      intermediate: "Push the headjoint in or roll the embouchure hole outward (away from you). Support your air stream and keep your corners firm."
+    },
+    intune: {
+      beginner: "Great — you're in tune! Keep that air stream steady.",
+      intermediate: "Spot on. Lock in your embouchure and air support to hold this pitch."
+    }
+  },
+  oboe: {
+    sharp: {
+      beginner: "Take a little less reed in your mouth, or relax your embouchure slightly.",
+      intermediate: "Relax your embouchure pressure and take slightly less reed. You can also push the reed slightly further into the staple."
+    },
+    flat: {
+      beginner: "Take a little more reed in your mouth, or firm up your embouchure.",
+      intermediate: "Add embouchure support and take more reed. Fast, supported air will also help raise the pitch."
+    },
+    intune: {
+      beginner: "In tune — nice work! Maintain steady air.",
+      intermediate: "In tune. Hold your reed position and embouchure — this is the sweet spot."
+    }
+  },
+  clarinet_bb: {
+    sharp: {
+      beginner: "Pull your barrel joint out a tiny bit to lower the pitch.",
+      intermediate: "Pull the barrel out slightly. If you're consistently sharp, check that you're not biting the reed. Relax your embouchure chin."
+    },
+    flat: {
+      beginner: "Push your barrel joint in to raise the pitch.",
+      intermediate: "Push the barrel in. Use faster, more supported air and keep your embouchure firm — a drooping lower jaw causes flatness."
+    },
+    intune: {
+      beginner: "You're in tune! Keep blowing steady and even.",
+      intermediate: "Locked in. Maintain your air column and embouchure — don't let anything sag."
+    }
+  },
+  clarinet_eb: {
+    sharp: {
+      beginner: "Pull your barrel out a little to lower the pitch.",
+      intermediate: "Pull the barrel slightly. Eb clarinet sits high — be deliberate about relaxing your embouchure grip without dropping jaw support."
+    },
+    flat: {
+      beginner: "Push your barrel in to raise the pitch.",
+      intermediate: "Push the barrel in and support with faster air. Eb tends flat when air support drops."
+    },
+    intune: {
+      beginner: "Great — in tune! Keep it steady.",
+      intermediate: "In tune. The Eb is high-maintenance; lock in what you're doing right now."
+    }
+  },
+  bass_clarinet: {
+    sharp: {
+      beginner: "Pull your neck joint out a tiny bit.",
+      intermediate: "Pull the neck out slightly. On bass clarinet, relaxing embouchure too much causes pitch instability — lower pitch with the neck, not the jaw."
+    },
+    flat: {
+      beginner: "Push your neck joint in.",
+      intermediate: "Push the neck in. Increase air support — bass clarinet requires more air than soprano. Sagging air causes pitch to drop."
+    },
+    intune: {
+      beginner: "In tune! Keep that air moving.",
+      intermediate: "In tune. Big bore, big air — keep your support up."
+    }
+  },
+  bassoon: {
+    sharp: {
+      beginner: "Pull your bocal out slightly, or relax your embouchure a little.",
+      intermediate: "Pull the bocal out or ease embouchure pressure. Rolling the reed out (lip over more reed) will also lower the pitch."
+    },
+    flat: {
+      beginner: "Push your bocal in a little, or firm up your embouchure.",
+      intermediate: "Push the bocal in. Increase air support and firm the corners of your embouchure. Rolling the reed in (less reed in mouth) raises pitch."
+    },
+    intune: {
+      beginner: "You're in tune! Nice.",
+      intermediate: "Locked in. Bassoon intonation is reed + bocal + embouchure — you've got the balance right."
+    }
+  },
+  alto_sax: {
+    sharp: {
+      beginner: "Pull your mouthpiece out a little on the cork.",
+      intermediate: "Pull the mouthpiece back slightly on the neck cork. Also check embouchure — biting the reed pulls pitch up. Relax your lower jaw."
+    },
+    flat: {
+      beginner: "Push your mouthpiece in a little on the cork.",
+      intermediate: "Push the mouthpiece forward on the cork and increase air support. A dropping jaw causes persistent flatness."
+    },
+    intune: {
+      beginner: "In tune! Keep that going.",
+      intermediate: "In tune. Maintain your air velocity and embouchure position."
+    }
+  },
+  tenor_sax: {
+    sharp: {
+      beginner: "Pull your mouthpiece back on the neck cork.",
+      intermediate: "Pull the mouthpiece back on the cork. Tenor has a large neck — even small mouthpiece adjustments make a noticeable difference."
+    },
+    flat: {
+      beginner: "Push your mouthpiece forward on the neck cork.",
+      intermediate: "Push the mouthpiece forward and add air support. Tenor wants to go flat — keep your air fast and your embouchure engaged."
+    },
+    intune: {
+      beginner: "Right in tune! Keep it up.",
+      intermediate: "Spot on. Steady air and consistent embouchure — keep it there."
+    }
+  },
+  bari_sax: {
+    sharp: {
+      beginner: "Pull your mouthpiece back on the neck cork.",
+      intermediate: "Pull the mouthpiece back. The bari's large bore means pitch can creep sharp with excess embouchure pressure — relax the jaw slightly."
+    },
+    flat: {
+      beginner: "Push your mouthpiece forward on the neck cork.",
+      intermediate: "Push the mouthpiece forward and add significantly more air. Bari is a large instrument — insufficient air is the most common cause of flatness."
+    },
+    intune: {
+      beginner: "Great — in tune!",
+      intermediate: "In tune. The bari rewards steady, well-supported air. Keep it there."
+    }
+  },
+  soprano_sax: {
+    sharp: {
+      beginner: "Pull your mouthpiece back on the neck cork.",
+      intermediate: "Pull back on the cork and check your embouchure — soprano is extremely sensitive to bite pressure."
+    },
+    flat: {
+      beginner: "Push your mouthpiece forward on the cork.",
+      intermediate: "Push forward and engage faster air. Soprano goes flat easily without solid embouchure support."
+    },
+    intune: {
+      beginner: "In tune! Soprano is tricky — well done.",
+      intermediate: "Locked in. Soprano is unforgiving — what you're doing is working, maintain it."
+    }
+  },
+  trumpet: {
+    sharp: {
+      beginner: "Pull your main tuning slide out a little.",
+      intermediate: "Pull the main tuning slide out. If sharp on specific notes, use the 1st or 3rd valve slide. Avoid squeezing the mouthpiece into the bell."
+    },
+    flat: {
+      beginner: "Push your main tuning slide in a little.",
+      intermediate: "Push the main tuning slide in. Increase air support — a relaxed or dropped aperture causes flatness. Firm the corners of your embouchure."
+    },
+    intune: {
+      beginner: "In tune! Keep that air moving.",
+      intermediate: "In tune. Lock in your aperture and air column — this is the right position."
+    }
+  },
+  french_horn: {
+    sharp: {
+      beginner: "Pull your tuning slide out a little. You can also try putting your hand further into the bell.",
+      intermediate: "Pull the slide out. Lipping down with the embouchure is possible but overused — use slide position first. Hand position in the bell also affects pitch."
+    },
+    flat: {
+      beginner: "Push your tuning slide in. Try pulling your hand back slightly in the bell.",
+      intermediate: "Push the slide in. Open your hand slightly in the bell. Increase air support — horn goes flat when air drops. Check that you're not slotting down into the wrong partial."
+    },
+    intune: {
+      beginner: "In tune — nice! The horn is hard. Good job.",
+      intermediate: "In tune. Hand position, air, and slide are all working together. Memorize this feeling."
+    }
+  },
+  trombone: {
+    sharp: {
+      beginner: "Move your slide out to a longer position to lower the pitch.",
+      intermediate: "Extend the slide. Each partial has slightly different slide tendencies — flat 6th position is common for Bb. Avoid pulling pitch down with your embouchure."
+    },
+    flat: {
+      beginner: "Move your slide in to a shorter position to raise the pitch.",
+      intermediate: "Bring the slide in and add air support. Ensure you're not in the wrong partial — confirm the note first."
+    },
+    intune: {
+      beginner: "In tune! Keep your slide steady and your air moving.",
+      intermediate: "Locked in. Maintain air velocity through the note — trombone pitch sags when air tapers."
+    }
+  },
+  euphonium: {
+    sharp: {
+      beginner: "Pull your main tuning slide out a little.",
+      intermediate: "Pull the main slide out. The 4th valve also has its own slide — check that independently. Avoid biting the mouthpiece to bring pitch down."
+    },
+    flat: {
+      beginner: "Push your main tuning slide in a little.",
+      intermediate: "Push the main slide in. Euphonium frequently plays flat with insufficient air — increase support from the diaphragm."
+    },
+    intune: {
+      beginner: "In tune! Nice full sound.",
+      intermediate: "In tune. Keep your air support consistent — euphonium rewards steady, deep breaths."
+    }
+  },
+  euphonium_tc: {
+    sharp: {
+      beginner: "Pull your main tuning slide out a little.",
+      intermediate: "Pull the main slide out. Remember: reading treble clef Bb euphonium, your written C sounds Bb concert. Adjust from the main slide first."
+    },
+    flat: {
+      beginner: "Push your main tuning slide in a little.",
+      intermediate: "Push the main slide in and support your air more. Treble clef euphonium players: the transposition doesn't change your physical tuning method."
+    },
+    intune: {
+      beginner: "In tune!",
+      intermediate: "In tune. Stay consistent with air support."
+    }
+  },
+  tuba: {
+    sharp: {
+      beginner: "Pull your main tuning slide out.",
+      intermediate: "Pull the main slide out. Tuba often plays sharp at softer dynamics — maintain air support even at piano to keep pitch stable."
+    },
+    flat: {
+      beginner: "Push your main tuning slide in.",
+      intermediate: "Push the main slide in and increase air significantly. Tuba requires the most air of any wind instrument — flatness almost always means insufficient air."
+    },
+    intune: {
+      beginner: "In tune! Big instrument, big sound, right pitch.",
+      intermediate: "Locked in. Keep the air moving — tuba pitch drifts flat the moment air support drops."
+    }
+  },
+  mallet: {
+    sharp: { beginner: "Your pitch is sharp.", intermediate: "Pitch is sharp. For mallet instruments, pitch cannot be adjusted in real time — this indicates a keyboard/bar tuning issue." },
+    flat:  { beginner: "Your pitch is flat.",  intermediate: "Pitch is flat. Mallet instrument bars are fixed — verify the instrument is properly tuned or check if a bar is damaged." },
+    intune: { beginner: "In tune! Nice.", intermediate: "In tune. Consistent stroke height and speed help maintain evenness of tone." }
+  },
+  bells: {
+    sharp: { beginner: "Your pitch is sharp.", intermediate: "Pitch sharp. Bells are fixed-pitch — check instrument tuning or bar condition." },
+    flat:  { beginner: "Your pitch is flat.",  intermediate: "Pitch flat. Bells are fixed-pitch — bar condition or tuning needs attention." },
+    intune: { beginner: "In tune!", intermediate: "In tune. Consistent mallet height and stroke keep pitch and tone stable." }
+  },
+  xylophone: {
+    sharp: { beginner: "Your pitch is sharp.", intermediate: "Pitch sharp. Xylophone bars are fixed — consult a technician for retuning." },
+    flat:  { beginner: "Your pitch is flat.",  intermediate: "Pitch flat. Worn or chipped bars often cause flatness. Check bar condition." },
+    intune: { beginner: "In tune!", intermediate: "In tune. Consistent stroke and attack point reinforce pitch clarity." }
+  },
+  marimba: {
+    sharp: { beginner: "Your pitch is sharp.", intermediate: "Pitch sharp on the marimba — bars are fixed pitch. Check for environmental factors (temperature/humidity affect wood bars)." },
+    flat:  { beginner: "Your pitch is flat.",  intermediate: "Pitch flat. Marimba wood bars are sensitive to humidity. Flat pitch may indicate swelling or bar damage." },
+    intune: { beginner: "In tune!", intermediate: "In tune. Consistent mallet choice and stroke depth will help maintain this." }
+  },
+  timpani: {
+    sharp: {
+      beginner: "Lower your pedal to bring the pitch down.",
+      intermediate: "Depress the pedal slightly to flatten the pitch. Timpani pedal tension changes require a controlled foot movement — move slowly and listen."
+    },
+    flat: {
+      beginner: "Raise your pedal to bring the pitch up.",
+      intermediate: "Lift the pedal slightly to raise pitch. Use your ear — pedal timpani respond quickly. Don't overshoot."
+    },
+    intune: {
+      beginner: "In tune! Lock that pedal in place.",
+      intermediate: "In tune. Lock the pedal before the next entrance. Timpani can drift with head temperature — check before each exposed passage."
+    }
+  }
+};
+
+// ─── Note utilities ───────────────────────────────────────────────────────────
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function freqToMidi(freq) {
+  return 69 + 12 * Math.log2(freq / 440);
+}
+
+function midiToNoteName(midi) {
+  const noteIndex = ((Math.round(midi)) % 12 + 12) % 12;
+  const octave = Math.floor(Math.round(midi) / 12) - 1;
+  return NOTE_NAMES[noteIndex] + octave;
+}
+
+function centsOff(freq) {
+  const midi = freqToMidi(freq);
+  return (midi - Math.round(midi)) * 100;
+}
+
+function concertToTranspose(noteName, semitones) {
+  if (semitones === 0) return noteName;
+  const match = noteName.match(/^([A-G]#?)(\d+)$/);
+  if (!match) return noteName;
+  const baseNotes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const noteIdx = baseNotes.indexOf(match[1]);
+  if (noteIdx === -1) return noteName;
+  const midiNote = noteIdx + (parseInt(match[2]) + 1) * 12;
+  const transposedMidi = midiNote - semitones;
+  const newNoteIdx = ((transposedMidi % 12) + 12) % 12;
+  const newOctave = Math.floor(transposedMidi / 12) - 1;
+  return baseNotes[newNoteIdx] + newOctave;
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let audioCtx = null;
+let analyser = null;
+let micStream = null;
+let animFrame = null;
+let listening = false;
+let skillLevel = 'beginner';
+
+function setLevel(level) {
+  skillLevel = level;
+  document.getElementById('btn-beginner').classList.toggle('active', level === 'beginner');
+  document.getElementById('btn-intermediate').classList.toggle('active', level === 'intermediate');
+}
+
+function getInstrument() {
+  return INSTRUMENTS[document.getElementById('instrument').value];
+}
+
+function updateInstrumentInfo() {
+  const inst = getInstrument();
+  document.getElementById('transpose-key').textContent = inst.key;
+  if (!listening) {
+    document.getElementById('transpose-note').textContent = '—';
+    document.getElementById('concert-note').textContent = '—';
+    document.getElementById('freq-display').textContent = '— Hz';
+    document.getElementById('cents-val').textContent = '— ¢';
+    document.getElementById('cents-val').className = 'cents-value';
+    document.getElementById('status-badge').textContent = 'Waiting';
+    document.getElementById('status-badge').className = 'status-badge';
+    document.getElementById('correction-text').textContent = 'Select an instrument and start listening.';
+    document.getElementById('correction-text').className = 'correction-text';
+    setNeedle(0);
+  }
+}
+
+document.getElementById('instrument').addEventListener('change', updateInstrumentInfo);
+updateInstrumentInfo();
+
+// ─── Pitch detection (autocorrelation) ───────────────────────────────────────
+function autoCorrelate(buf, sampleRate) {
+  const SIZE = buf.length;
+  const MAX_SAMPLES = Math.floor(SIZE / 2);
+  let bestOffset = -1, bestCorrelation = 0;
+  let rms = 0;
+
+  for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / SIZE);
+  if (rms < 0.04) return -1;
+
+  let lastCorrelation = 1;
+  for (let offset = 0; offset < MAX_SAMPLES; offset++) {
+    let correlation = 0;
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      correlation += Math.abs((buf[i]) - (buf[i + offset]));
+    }
+    correlation = 1 - (correlation / MAX_SAMPLES);
+    if (correlation > 0.9 && correlation > lastCorrelation) {
+      bestCorrelation = correlation;
+      bestOffset = offset;
+    }
+    if (correlation < lastCorrelation && bestCorrelation > 0.9) break;
+    lastCorrelation = correlation;
+  }
+
+  if (bestOffset === -1) return -1;
+
+  // Parabolic interpolation
+  let shift = 0;
+  const y1 = autoCorrelateAt(buf, bestOffset - 1, MAX_SAMPLES);
+  const y2 = autoCorrelateAt(buf, bestOffset, MAX_SAMPLES);
+  const y3 = autoCorrelateAt(buf, bestOffset + 1, MAX_SAMPLES);
+  const d = (y1 - y3);
+  const dd = (y1 - 2 * y2 + y3);
+  if (dd !== 0) shift = 0.5 * d / dd;
+
+  return sampleRate / (bestOffset + shift);
+}
+
+function autoCorrelateAt(buf, offset, maxSamples) {
+  if (offset < 0 || offset >= maxSamples) return 0;
+  let correlation = 0;
+  for (let i = 0; i < maxSamples; i++) {
+    correlation += Math.abs(buf[i] - buf[i + offset]);
+  }
+  return 1 - (correlation / maxSamples);
+}
+
+// ─── Needle ───────────────────────────────────────────────────────────────────
+function setNeedle(cents, updateText) {
+  // Needle angle updates every frame
+  const angle = Math.max(-90, Math.min(90, cents / 50 * 90));
+  document.getElementById('needle').style.transform = `rotate(${angle}deg)`;
+
+  // Cents readout updates every frame (numerical feedback is fine to animate)
+  const centsEl = document.getElementById('cents-val');
+  const absCents = Math.abs(cents);
+  const sign = cents > 0 ? '+' : '';
+  centsEl.textContent = (absCents < 1) ? '0 ¢' : `${sign}${Math.round(cents)} ¢`;
+
+  // State-dependent color on cents updates every frame too
+  if (absCents <= 7) {
+    centsEl.className = 'cents-value intune';
+  } else if (cents > 0) {
+    centsEl.className = 'cents-value sharp';
+  } else {
+    centsEl.className = 'cents-value flat';
+  }
+
+  // Badge and correction text only update when state is stable
+  if (!updateText) return;
+
+  const badge = document.getElementById('status-badge');
+  const correction = document.getElementById('correction-text');
+  const instKey = document.getElementById('instrument').value;
+  const instrCorrections = CORRECTIONS[instKey] || CORRECTIONS['trumpet'];
+
+  if (absCents <= 7) {
+    badge.textContent = 'In Tune';
+    badge.className = 'status-badge intune';
+    correction.className = 'correction-text intune';
+    correction.textContent = instrCorrections.intune[skillLevel];
+  } else if (cents > 0) {
+    badge.textContent = 'Sharp';
+    badge.className = 'status-badge sharp';
+    correction.className = 'correction-text sharp';
+    correction.textContent = instrCorrections.sharp[skillLevel];
+  } else {
+    badge.textContent = 'Flat';
+    badge.className = 'status-badge flat';
+    correction.className = 'correction-text flat';
+    correction.textContent = instrCorrections.flat[skillLevel];
+  }
+}
+
+// ─── Smoothing ────────────────────────────────────────────────────────────────
+let freqBuffer = [];
+const SMOOTH_WINDOW = 12;
+
+function smoothFreq(f) {
+  freqBuffer.push(f);
+  if (freqBuffer.length > SMOOTH_WINDOW) freqBuffer.shift();
+  return freqBuffer.reduce((a, b) => a + b, 0) / freqBuffer.length;
+}
+
+// ─── Debounce: only update correction text after N stable frames ──────────────
+let lastState = null;
+let stateFrameCount = 0;
+const STATE_STABLE_FRAMES = 10;
+
+// ─── Main loop ────────────────────────────────────────────────────────────────
+function tick() {
+  animFrame = requestAnimationFrame(tick);
+  const buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+
+  const rawFreq = autoCorrelate(buf, audioCtx.sampleRate);
+  if (rawFreq === -1) {
+    // No signal — park the needle but leave all text exactly as-is
+    setNeedle(0, false);
+    stateFrameCount = 0;
+    return;
+  }
+
+  const freq = smoothFreq(rawFreq);
+  const cents = centsOff(freq);
+  const concertNote = midiToNoteName(freqToMidi(freq));
+  const inst = getInstrument();
+  const transposeNote = concertToTranspose(concertNote, inst.semitones);
+
+  document.getElementById('concert-note').textContent = concertNote;
+  document.getElementById('transpose-note').textContent = transposeNote;
+  document.getElementById('freq-display').textContent = freq.toFixed(1) + ' Hz';
+
+  const absCents = Math.abs(cents);
+  const currentState = absCents <= 7 ? 'intune' : (cents > 0 ? 'sharp' : 'flat');
+  if (currentState === lastState) {
+    stateFrameCount++;
+  } else {
+    stateFrameCount = 1;
+    lastState = currentState;
+  }
+
+  const updateText = stateFrameCount >= STATE_STABLE_FRAMES;
+  setNeedle(cents, updateText);
+}
+
+// ─── Mic control ─────────────────────────────────────────────────────────────
+async function toggleMic() {
+  if (listening) {
+    stopListening();
+  } else {
+    await startListening();
+  }
+}
+
+async function startListening() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    const source = audioCtx.createMediaStreamSource(micStream);
+    source.connect(analyser);
+    freqBuffer = [];
+    listening = true;
+    const btn = document.getElementById('mic-btn');
+    btn.classList.add('listening');
+    document.getElementById('mic-label').textContent = 'Stop Listening';
+    tick();
+  } catch (e) {
+    document.getElementById('no-mic-msg').style.display = 'block';
+  }
+}
+
+function stopListening() {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  listening = false;
+  lastState = null;
+  stateFrameCount = 0;
+  freqBuffer = [];
+  const btn = document.getElementById('mic-btn');
+  btn.classList.remove('listening');
+  document.getElementById('mic-label').textContent = 'Start Listening';
+  updateInstrumentInfo();
+  document.getElementById('correction-text').textContent = 'Select an instrument and start listening.';
+}
+</script>
+</body>
+</html>
